@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {FBXLoader} from 'three/examples/jsm/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-let soldierGLB=null;
+let soldierGLB=null;const ANIMS={Idle:'idle',Run:'run',Fire:'fire',Die:'die'};
 
 // ---------- helpers ----------
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -81,12 +81,14 @@ for(let i=0;i<40;i++)lootAt(rnd(-MAP+8,MAP-8),rnd(-MAP+8,MAP-8));
 
 // ---------- characters ----------
 function makeSoldier(shirt){
-  const g=new THREE.Group();const model=SkeletonUtils.clone(soldierGLB.scene);model.scale.setScalar(1);
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.material=o.material.clone();if(o.material.color)o.material.color.lerp(shirt,.25);}});
+  const g=new THREE.Group();const model=SkeletonUtils.clone(soldierGLB.model);model.scale.setScalar(.01);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
   g.add(model);const mixer=new THREE.AnimationMixer(model);const acts={};
-  for(const c of soldierGLB.animations)if(c.name!=='TPose')acts[c.name]=mixer.clipAction(c);
+  for(const k in soldierGLB.clips){acts[k]=mixer.clipAction(soldierGLB.clips[k]);}
+  acts.Die.setLoop(THREE.LoopOnce,1);acts.Die.clampWhenFinished=true;
   acts.Idle.play();g.userData={mixer,acts,cur:'Idle'};return g;}
-function setAnim(g,name){const u=g.userData;if(u.cur===name)return;const n=u.acts[name],o=u.acts[u.cur];n.reset().play();o.crossFadeTo(n,.25,false);u.cur=name;}
+function setAnim(g,name){const u=g.userData;if(u.cur===name)return;const n=u.acts[name],o=u.acts[u.cur];n.reset().play();o.crossFadeTo(n,.2,false);u.cur=name;}
+function killEnemy(e){e.dead=true;setAnim(e.mesh,'Die');}
 
 // ---------- state ----------
 const P={x:0,z:20,y:0,vy:0,yaw:0,pitch:0,hp:100,ammo:30,reserve:90,reload:0,fire:0,kills:0,dead:false,won:false};
@@ -145,7 +147,7 @@ function shoot(){ if(P.fire>0||P.reload>0)return; if(P.ammo<=0){reload();return;
   P.ammo--;P.fire=.11;flash.intensity=40;gunG.position.z=-.42;
   const spread=.012;ray.setFromCamera(new THREE.Vector2(rnd(-spread,spread),rnd(-spread,spread)),cam);
   const origin=ray.ray.origin.clone(),dir=ray.ray.direction.clone();let best=150,hit=null,head=false;
-  for(const e of enemies){if(e.dead)continue;
+  for(const e of enemies){if(e.dead){e.mesh.userData.mixer.update(dt);continue;}
     for(const [yy,r,h] of [[1.85,.3,true],[1.1,.45,false],[.4,.4,false]]){
       const c=new THREE.Vector3(e.x,yy,e.z),oc=c.clone().sub(origin),t=oc.dot(dir);if(t<0||t>best)continue;
       if(oc.sub(dir.clone().multiplyScalar(t)).length()<r){best=t;hit=e;head=h;}}}
@@ -154,7 +156,7 @@ function shoot(){ if(P.fire>0||P.reload>0)return; if(P.ammo<=0){reload();return;
   const end=origin.clone().add(dir.multiplyScalar(best));
   tracer(cam.localToWorld(new THREE.Vector3(.25,-.2,-1.2)),end);
   if(hit){const dmg=head?60:25;hit.hp-=dmg;hit.state='chase';hit.alert=4;
-    if(hit.hp<=0){hit.dead=true;P.kills++;msg(head?'HEADSHOT!':'ELIMINATED',1200);hit.mesh.rotation.x=-Math.PI/2;hit.mesh.position.y=.3;
+    if(hit.hp<=0){killEnemy(hit);P.kills++;msg(head?'HEADSHOT!':'ELIMINATED',1200);
       lootAt(hit.x,hit.z);lootAt(hit.x+.6,hit.z);if(enemies.every(x=>x.dead)){P.won=true;end('BOOYAH!','You are the last one standing!');}}}
 }
 function boxHit(o,d,c){let tmin=0,tmax=1e9;const H=Math.min(c.h,6);
@@ -192,7 +194,7 @@ function update(dt){
   const inZone=Math.hypot(P.x-zone.cx,P.z-zone.cz)<zone.r;
   if(!inZone){P.zt=(P.zt||0)+dt;if(P.zt>1){P.zt=0;hurt(3+zone.phase*2);}}
   // enemies
-  for(const e of enemies){if(e.dead)continue;
+  for(const e of enemies){if(e.dead){e.mesh.userData.mixer.update(dt);continue;}
     const dxp=P.x-e.x,dzp=P.z-e.z,dist=Math.hypot(dxp,dzp);
     const sees=dist<45&&los(e.x,e.z,P.x,P.z);
     if(sees||(e.alert-=dt)>0&&dist<60)e.state='chase';else if(e.state==='chase'&&dist>70)e.state='wander';
@@ -205,8 +207,8 @@ function update(dt){
     const spd=4*dt;const ox=e.x,oz=e.z;move(e,vx*spd,vz*spd,.5,0);
     if(Math.hypot(e.x-ox,e.z-oz)<spd*.2&&(vx||vz)){e.tx=e.x+rnd(-15,15);e.tz=e.z+rnd(-15,15);move(e,-vz*spd*2,vx*spd*2,.5,0);}
     e.mesh.position.set(e.x,0,e.z);e.mesh.rotation.y=e.yaw;
-    const mv=Math.hypot(vx,vz);setAnim(e.mesh,mv>.7?'Run':mv>0?'Walk':'Idle');e.mesh.userData.mixer.update(dt);
-    if(!(zone.r>Math.hypot(e.x-zone.cx,e.z-zone.cz))){e.zt=(e.zt||0)+dt;if(e.zt>1){e.zt=0;e.hp-=5;if(e.hp<=0){e.dead=true;e.mesh.rotation.x=-Math.PI/2;e.mesh.position.y=.3;}}}
+    const mv=Math.hypot(vx,vz);setAnim(e.mesh,e.state==='chase'&&sees&&dist<40&&mv<.7?'Fire':mv>.3?'Run':'Idle');e.mesh.userData.mixer.update(dt);
+    if(!(zone.r>Math.hypot(e.x-zone.cx,e.z-zone.cz))){e.zt=(e.zt||0)+dt;if(e.zt>1){e.zt=0;e.hp-=5;if(e.hp<=0){killEnemy(e);}}}
   }
   for(let i=tracers.length-1;i>=0;i--){tracers[i].t-=dt;if(tracers[i].t<=0){scene.remove(tracers[i].l);tracers.splice(i,1);}}
   sun.position.set(P.x+60,100,P.z+40);sun.target.position.set(P.x,0,P.z);
@@ -219,5 +221,8 @@ function update(dt){
   if(!enemies.length&&!P.won){}
 }
 document.addEventListener('mousedown',()=>{});
-new GLTFLoader().load('Soldier.glb',g=>{soldierGLB=g;spawnEnemies();tick();});
+(async()=>{const L=new FBXLoader();const load=u=>new Promise((r,j)=>L.load(u,r,undefined,j));
+  const model=await load('mixamo/vanguard.fbx');const clips={};
+  for(const k in ANIMS){const f=await load('mixamo/'+ANIMS[k]+'.fbx');clips[k]=f.animations[0];clips[k].name=k;}
+  soldierGLB={model,clips};spawnEnemies();tick();})();
 window.__game={P,enemies,zone,start,cam,update};
