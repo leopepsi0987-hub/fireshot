@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+let soldierGLB=null;
 
 // ---------- helpers ----------
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -77,14 +80,13 @@ function lootAt(x,z){const type=Math.random()<.5?'ammo':'med';const m=new THREE.
 for(let i=0;i<40;i++)lootAt(rnd(-MAP+8,MAP-8),rnd(-MAP+8,MAP-8));
 
 // ---------- characters ----------
-function makeSoldier(shirt){const g=new THREE.Group();
-  const body=new THREE.Mesh(new THREE.BoxGeometry(.7,.9,.4),M(T.camo,{color:shirt}));body.position.y=1.15;
-  const head=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,.4),M(T.skin));head.position.y=1.82;
-  const helm=new THREE.Mesh(new THREE.SphereGeometry(.27,10,8,0,6.3,0,1.6),new THREE.MeshStandardMaterial({color:'#333'}));helm.position.y=1.9;
-  const legs=[-.18,.18].map(x=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.28,.7,.3),M(T.camo,{color:'#556'}));l.position.set(x,.35,0);return l;});
-  const arms=[-.5,.5].map(x=>{const a=new THREE.Mesh(new THREE.BoxGeometry(.2,.7,.25),M(T.skin));a.position.set(x,1.2,0);return a;});
-  const gun=new THREE.Mesh(new THREE.BoxGeometry(.1,.12,.8),new THREE.MeshStandardMaterial({color:'#111'}));gun.position.set(.3,1.2,.5);
-  [body,head,helm,...legs,...arms,gun].forEach(m=>{m.castShadow=true;g.add(m);});g.userData={legs,arms};return g;}
+function makeSoldier(shirt){
+  const g=new THREE.Group();const model=SkeletonUtils.clone(soldierGLB.scene);model.scale.setScalar(1);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.material=o.material.clone();if(o.material.color)o.material.color.lerp(shirt,.25);}});
+  g.add(model);const mixer=new THREE.AnimationMixer(model);const acts={};
+  for(const c of soldierGLB.animations)if(c.name!=='TPose')acts[c.name]=mixer.clipAction(c);
+  acts.Idle.play();g.userData={mixer,acts,cur:'Idle'};return g;}
+function setAnim(g,name){const u=g.userData;if(u.cur===name)return;const n=u.acts[name],o=u.acts[u.cur];n.reset().play();o.crossFadeTo(n,.25,false);u.cur=name;}
 
 // ---------- state ----------
 const P={x:0,z:20,y:0,vy:0,yaw:0,pitch:0,hp:100,ammo:30,reserve:90,reload:0,fire:0,kills:0,dead:false,won:false};
@@ -203,7 +205,7 @@ function update(dt){
     const spd=4*dt;const ox=e.x,oz=e.z;move(e,vx*spd,vz*spd,.5,0);
     if(Math.hypot(e.x-ox,e.z-oz)<spd*.2&&(vx||vz)){e.tx=e.x+rnd(-15,15);e.tz=e.z+rnd(-15,15);move(e,-vz*spd*2,vx*spd*2,.5,0);}
     e.mesh.position.set(e.x,0,e.z);e.mesh.rotation.y=e.yaw;
-    const w=Math.sin(performance.now()/150+e.x)*.5*(vx||vz?1:0);e.mesh.userData.legs[0].rotation.x=w;e.mesh.userData.legs[1].rotation.x=-w;
+    const mv=Math.hypot(vx,vz);setAnim(e.mesh,mv>.7?'Run':mv>0?'Walk':'Idle');e.mesh.userData.mixer.update(dt);
     if(!(zone.r>Math.hypot(e.x-zone.cx,e.z-zone.cz))){e.zt=(e.zt||0)+dt;if(e.zt>1){e.zt=0;e.hp-=5;if(e.hp<=0){e.dead=true;e.mesh.rotation.x=-Math.PI/2;e.mesh.position.y=.3;}}}
   }
   for(let i=tracers.length-1;i>=0;i--){tracers[i].t-=dt;if(tracers[i].t<=0){scene.remove(tracers[i].l);tracers.splice(i,1);}}
@@ -217,5 +219,5 @@ function update(dt){
   if(!enemies.length&&!P.won){}
 }
 document.addEventListener('mousedown',()=>{});
-spawnEnemies();tick();
+new GLTFLoader().load('Soldier.glb',g=>{soldierGLB=g;spawnEnemies();tick();});
 window.__game={P,enemies,zone,start,cam,update};
