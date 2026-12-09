@@ -1,3 +1,7 @@
 node_modules
 dist
 public/mixamo/
+public/models/Soldier.glb
+public/models/Xbot.glb
+public/models/Michelle.glb
+public/manifest.json

@@ -5,8 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "vite",
-    "build": "vite build"
+    "dev": "node scripts/manifest.mjs && vite",
+    "build": "node scripts/manifest.mjs && vite build"
   },
   "keywords": [],
   "author": "",
