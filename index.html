@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" href="icons/icon_logo.webp"><title>FireShot</title><style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000}
+#cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid #fff8;border-radius:50%}
+#cross:after{content:"";position:absolute;left:6px;top:6px;width:4px;height:4px;background:#f44;border-radius:50%}
+#stats{position:absolute;left:12px;bottom:12px;font-size:20px}
+#top{position:absolute;right:12px;top:10px;text-align:right;font-size:16px}
+#hpbar{width:220px;height:14px;background:#0008;border:1px solid #fff6}#hp{height:100%;width:100%;background:#3d3}
+#msg{position:absolute;top:18%;width:100%;text-align:center;font-size:26px}
+#hit{position:absolute;inset:0;box-shadow:inset 0 0 120px #f00;opacity:0;transition:opacity .3s}
+#menu{position:fixed;inset:0;background:#000c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:5}
+#menu button{font-size:24px;padding:14px 40px;border:0;border-radius:10px;background:#ff6a00;color:#fff;margin-top:16px}
+#touch{position:fixed;inset:0;display:none;z-index:3}
+.tb{position:absolute;border-radius:50%;background:#fff3;border:2px solid #fff6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+#joy{left:30px;bottom:30px;width:130px;height:130px}#fire{right:30px;bottom:50px;width:100px;height:100px;background:#f553}
+#rel{right:150px;bottom:30px;width:60px;height:60px}#jmp{right:40px;bottom:170px;width:60px;height:60px}
+.ir{display:flex;align-items:center;gap:8px;margin:4px 0;justify-content:flex-end}.ir img{width:30px;height:30px;border-radius:8px}#stats .ir{justify-content:flex-start}.tb img{width:100%;height:100%;border-radius:50%;object-fit:cover;opacity:.85}
+</style></head><body>
+<div id="hud"><div id="hit"></div><div id="cross"></div><div id="msg"></div>
+<div id="top"><div class="ir"><img src="icons/icon_alive.webp"><span id="alive"></span></div><div class="ir"><img src="icons/icon_kills.webp"><span id="kills"></span></div><div class="ir"><img src="icons/icon_zone.webp"><span id="zone"></span></div></div>
+<div id="stats"><div class="ir"><img src="icons/icon_health.webp"><div id="hpbar"><div id="hp"></div></div></div><div class="ir"><img src="icons/icon_ammo.webp"><span id="ammo"></span></div></div></div>
+<div id="touch"><div class="tb" id="joy"></div><div class="tb" id="fire"><img src="icons/icon_fire.webp"></div><div class="tb" id="rel"><img src="icons/icon_reload.webp"></div><div class="tb" id="jmp"><img src="icons/icon_jump.webp"></div></div>
+<div id="menu"><img src="icons/icon_logo.webp" style="width:140px;border-radius:24px"><h1 style="font-size:54px;margin:8px 0">FIRESHOT</h1><p>Last one standing. Stay inside the safe zone.<br>WASD move, mouse aim, click shoot, R reload, Space jump, Shift sprint<br>Touch: left stick move, drag right side to aim</p><button id="play">PLAY</button></div>
+<script type="module" src="/src/main.js"></script></body></html>
